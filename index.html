@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Before & After - Image Comparison</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #e0e7ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .comparison-container {
+            position: relative;
+            max-width: 800px;
+            width: 100%;
+            aspect-ratio: 16/9;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            background: #fff;
+        }
+
+        .image-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            user-select: none;
+        }
+
+        .image-container:active {
+            cursor: grabbing;
+        }
+
+        .before-image, .after-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .after-image {
+            clip-path: polygon(50% 0%, 100% 0%, 100% 100%, 50% 100%);
+            transition: clip-path 0.1s ease-out;
+        }
+
+        .slider-line {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 3px;
+            height: 100%;
+            background: linear-gradient(to bottom, #fff, #f0f0f0);
+            transform: translateX(-50%);
+            z-index: 10;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+            transition: left 0.1s ease-out;
+        }
+
+        .slider-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: 3px solid white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            z-index: 11;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .slider-handle:active {
+            cursor: grabbing;
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+
+        .slider-handle::before,
+        .slider-handle::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-style: solid;
+        }
+
+        .slider-handle::before {
+            border: 8px solid transparent;
+            border-right-color: white;
+            margin-left: -4px;
+        }
+
+        .slider-handle::after {
+            border: 8px solid transparent;
+            border-left-color: white;
+            margin-left: 4px;
+        }
+
+        .labels {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            z-index: 5;
+        }
+
+        .label {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .controls {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .control-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-weight: 600;
+            margin: 0 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .auto-play {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .auto-play:hover {
+            background: white;
+            transform: scale(1.1);
+        }
+
+        .auto-play.playing {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .comparison-container {
+                aspect-ratio: 4/3;
+            }
+            
+            .labels {
+                padding: 0 15px;
+            }
+            
+            .label {
+                font-size: 0.8rem;
+                padding: 6px 12px;
+            }
+            
+            .slider-handle {
+                width: 40px;
+                height: 40px;
+            }
+            
+            .control-btn {
+                padding: 10px 20px;
+                margin: 5px;
+                font-size: 0.9rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .comparison-container {
+                aspect-ratio: 1/1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header floating">
+        <h1>Before & After</h1>
+        <p>Drag the slider to reveal the transformation</p>
+    </div>
+
+    <div class="comparison-container">
+        <div class="image-container" id="imageContainer">
+            <img src="./Before.png" 
+                 alt="Before" class="before-image" id="beforeImage">
+            <img src="./After.png" 
+                 alt="After" class="after-image" id="afterImage">
+            
+            <div class="labels">
+                <div class="label">BEFORE</div>
+                <div class="label">AFTER</div>
+            </div>
+            
+            <div class="slider-line" id="sliderLine"></div>
+            <div class="slider-handle" id="sliderHandle"></div>
+        </div>
+        
+        <button class="auto-play" id="autoPlay" title="Auto Play">▶</button>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" onclick="setPosition(0)">Before</button>
+        <button class="control-btn" onclick="setPosition(50)">Center</button>
+        <button class="control-btn" onclick="setPosition(100)">After</button>
+    </div>
+
+    <script>
+        let isDragging = false;
+        let isAutoPlaying = false;
+        let autoPlayDirection = 1;
+        let autoPlayInterval;
+        
+        const container = document.getElementById('imageContainer');
+        const sliderLine = document.getElementById('sliderLine');
+        const sliderHandle = document.getElementById('sliderHandle');
+        const afterImage = document.getElementById('afterImage');
+        const autoPlayBtn = document.getElementById('autoPlay');
+
+        function updateSlider(percentage) {
+            const clampedPercentage = Math.max(0, Math.min(100, percentage));
+            
+            sliderLine.style.left = `${clampedPercentage}%`;
+            sliderHandle.style.left = `${clampedPercentage}%`;
+            afterImage.style.clipPath = `polygon(${clampedPercentage}% 0%, 100% 0%, 100% 100%, ${clampedPercentage}% 100%)`;
+        }
+
+        function getPercentageFromEvent(event) {
+            const rect = container.getBoundingClientRect();
+            const x = (event.clientX || event.touches[0].clientX) - rect.left;
+            return (x / rect.width) * 100;
+        }
+
+        function setPosition(percentage) {
+            updateSlider(percentage);
+            stopAutoPlay();
+        }
+
+        function startAutoPlay() {
+            if (isAutoPlaying) return;
+            
+            isAutoPlaying = true;
+            autoPlayBtn.textContent = '⏸';
+            autoPlayBtn.classList.add('playing');
+            
+            let currentPos = 50;
+            
+            autoPlayInterval = setInterval(() => {
+                currentPos += autoPlayDirection * 1;
+                
+                if (currentPos >= 100 || currentPos <= 0) {
+                    autoPlayDirection *= -1;
+                    currentPos = Math.max(0, Math.min(100, currentPos));
+                }
+                
+                updateSlider(currentPos);
+            }, 50);
+        }
+
+        function stopAutoPlay() {
+            if (!isAutoPlaying) return;
+            
+            isAutoPlaying = false;
+            autoPlayBtn.textContent = '▶';
+            autoPlayBtn.classList.remove('playing');
+            clearInterval(autoPlayInterval);
+        }
+
+        function toggleAutoPlay() {
+            if (isAutoPlaying) {
+                stopAutoPlay();
+            } else {
+                startAutoPlay();
+            }
+        }
+
+        // Mouse events
+        container.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            stopAutoPlay();
+            updateSlider(getPercentageFromEvent(e));
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            updateSlider(getPercentageFromEvent(e));
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // Touch events for mobile
+        container.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            stopAutoPlay();
+            updateSlider(getPercentageFromEvent(e));
+        }, { passive: false });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            updateSlider(getPercentageFromEvent(e));
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        // Auto play button
+        autoPlayBtn.addEventListener('click', toggleAutoPlay);
+
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            const currentLeft = parseFloat(sliderLine.style.left) || 50;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    setPosition(Math.max(0, currentLeft - 5));
+                    break;
+                case 'ArrowRight':
+                    setPosition(Math.min(100, currentLeft + 5));
+                    break;
+                case ' ':
+                    e.preventDefault();
+                    toggleAutoPlay();
+                    break;
+            }
+        });
+
+        // Initialize
+        updateSlider(50);
+        
+        // Add some interactive hover effects
+        sliderHandle.addEventListener('mouseenter', () => {
+            sliderHandle.style.transform = 'translate(-50%, -50%) scale(1.1)';
+        });
+        
+        sliderHandle.addEventListener('mouseleave', () => {
+            if (!isDragging) {
+                sliderHandle.style.transform = 'translate(-50%, -50%) scale(1)';
+            }
+        });
+    </script>
+</body>
+</html>
